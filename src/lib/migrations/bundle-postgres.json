@@ -610,6 +610,15 @@
       "statements": [
         "CREATE TABLE \"backup_restore_state\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"status\" text NOT NULL,\n\t\"safety_backup_key\" text\n);"
       ]
+    },
+    {
+      "name": "0035_d1_object_storage.sql",
+      "statements": [
+        "CREATE TABLE \"mailflare_objects\" (\n\t\"object_key\" text PRIMARY KEY NOT NULL,\n\t\"size\" bigint NOT NULL,\n\t\"etag\" text NOT NULL,\n\t\"uploaded_at\" bigint NOT NULL,\n\t\"http_metadata\" text NOT NULL,\n\t\"custom_metadata\" text NOT NULL\n);",
+        "CREATE TABLE \"mailflare_object_chunks\" (\n\t\"object_key\" text NOT NULL,\n\t\"chunk_index\" integer NOT NULL,\n\t\"data\" bytea NOT NULL,\n\tPRIMARY KEY(\"object_key\", \"chunk_index\")\n);",
+        "CREATE TABLE \"mailflare_object_uploads\" (\n\t\"upload_id\" text PRIMARY KEY NOT NULL,\n\t\"object_key\" text NOT NULL,\n\t\"http_metadata\" text NOT NULL,\n\t\"custom_metadata\" text NOT NULL,\n\t\"created_at\" bigint NOT NULL\n);",
+        "CREATE TABLE \"mailflare_object_upload_chunks\" (\n\t\"upload_id\" text NOT NULL,\n\t\"part_number\" integer NOT NULL,\n\t\"chunk_index\" integer NOT NULL,\n\t\"data\" bytea NOT NULL,\n\tPRIMARY KEY(\"upload_id\", \"part_number\", \"chunk_index\")\n);"
+      ]
     }
   ]
 }

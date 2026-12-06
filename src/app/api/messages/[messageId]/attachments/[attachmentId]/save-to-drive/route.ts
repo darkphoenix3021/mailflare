@@ -6,6 +6,8 @@ import { authorizeDrive } from "@/lib/drive/auth";
 import { toDriveItemDtos } from "@/lib/drive/access";
 import { getDriveStorageLimit, getDriveStorageUsed } from "@/lib/drive/storage";
 import { DRIVE_MAX_FILE_BYTES, normalizeDriveName } from "@/lib/drive/utils";
+import { D1_OBJECT_MAX_BYTES } from "@/lib/storage/d1-bucket";
+import { getStorageStatus } from "@/lib/storage/b2-config";
 import { getAttachmentForUser } from "@/lib/email/attachments";
 import type { SaveToDriveRouteParams } from "./types";
 
@@ -61,7 +63,8 @@ export async function POST(request: Request, { params }: SaveToDriveRouteParams)
 		return NextResponse.json({ item, alreadySaved: true });
 	}
 
-	if (attachment.size > DRIVE_MAX_FILE_BYTES) return NextResponse.json({ error: "File is too large" }, { status: 413 });
+	const maxFileBytes = getStorageStatus(env).provider === "d1" ? D1_OBJECT_MAX_BYTES : DRIVE_MAX_FILE_BYTES;
+	if (attachment.size > maxFileBytes) return NextResponse.json({ error: "File is too large" }, { status: 413 });
 	const limit = await getDriveStorageLimit(env);
 	if (limit !== null && (await getDriveStorageUsed(db, user.id)) + attachment.size > limit) {
 		return NextResponse.json({ error: "Not enough Drive storage left for this file" }, { status: 413 });

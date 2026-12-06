@@ -8,9 +8,9 @@ Pick a platform, then use this page to set up file storage, updates and licensin
 - [Docker](deploy-docker.md)
 - [Vercel](deploy-vercel.md)
 
-## Object storage: R2, Backblaze B2 or AWS S3
+## Object storage: D1, Backblaze B2 or AWS S3
 
-All files (raw mail, attachments, Drive, avatars, branding icons, JMAP uploads, backups) live in one bucket. The default is the `BUCKET` R2 binding in `wrangler.jsonc`.
+All files (raw mail, attachments, Drive, avatars, branding icons, JMAP uploads, backups) use the `BUCKET` interface. On Cloudflare Free, Mailflare stores objects in chunked D1 tables in the existing database; it does not need an R2 subscription. D1-backed objects are limited to 40 MiB each. Storage shares D1's Free-plan limits of 500 MB per database, 5 GB total per account, and daily read/write quotas. At Free-plan limits, Cloudflare rejects D1 queries until quotas reset or space is freed. This code does not upgrade the Cloudflare plan or enable billing. Existing local file storage and Vercel Blob behavior are unchanged.
 
 **Backblaze B2.** Set all four, as Worker secrets or in `.dev.vars` locally:
 
@@ -34,7 +34,7 @@ Rules:
 
 - **Switching does not copy data.** Copy existing objects first, with the same keys (for example with `rclone`). Otherwise old mail, attachments and Drive files show as missing.
 - If B2 and S3 are both set, B2 wins.
-- A complete set replaces R2 everywhere. A partial set keeps R2 and is reported by `GET /api/v1/storage`. The R2 binding can stay.
+- A complete set replaces the default Cloudflare D1 object storage everywhere. A partial set keeps D1 and is reported by `GET /api/v1/storage`.
 - Keep the bucket private, in the named region. Use a key limited to that bucket with read and write access.
 - Set a lifecycle rule that keeps only the last version and deletes unfinished large files after a few days.
 - Drive uploads buffer one 64 MB part at a time. B2 and S3 require at least 5 MB for every part but the last.

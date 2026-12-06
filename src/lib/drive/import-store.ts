@@ -115,8 +115,8 @@ type NameGroup = Map<string, KnownDriveItem[]>;
  * many clashes it holds. Files are planned in order and an earlier file's name counts for the later ones, so two files
  * of one request never take the same name. Inputs name at most 25 folders, which keeps every statement under 100 parameters.
  */
-export async function planImportFiles(db: Db, inputs: ImportFileInput[]): Promise<ImportFileOutcome[]> {
-	const valid = (input: ImportFileInput) => importName(input.name) === input.name && Number.isInteger(input.size) && input.size >= 0 && input.size <= DRIVE_MAX_FILE_BYTES && input.fingerprint.length > 0 && input.fingerprint.length <= 100;
+export async function planImportFiles(db: Db, inputs: ImportFileInput[], maxFileBytes = DRIVE_MAX_FILE_BYTES): Promise<ImportFileOutcome[]> {
+	const valid = (input: ImportFileInput) => importName(input.name) === input.name && Number.isInteger(input.size) && input.size >= 0 && input.size <= maxFileBytes && input.fingerprint.length > 0 && input.fingerprint.length <= 100;
 	const usable = inputs.filter(valid);
 	/** A folder, or the top of one owner's Drive, to the items known in it by name. */
 	const groups = new Map<string, NameGroup>();

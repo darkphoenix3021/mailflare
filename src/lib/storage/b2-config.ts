@@ -16,7 +16,7 @@ export function b2RegionFromEndpoint(endpoint: string): string | null {
 
 /**
  * Backblaze B2 settings from the Worker environment (B2_KEY_ID, B2_APPLICATION_KEY, B2_BUCKET, B2_ENDPOINT).
- * Returns null when any is missing, which leaves the R2 binding (or local files) in use.
+ * Returns null when any is missing, which leaves Cloudflare's D1 object storage (or local files) in use.
  */
 export function getB2Config(env: B2Env): B2Config | null {
 	const keyId = env.B2_KEY_ID?.trim();
@@ -57,7 +57,7 @@ export function getStorageStatus(env: B2Env): StorageStatus {
 	if (configured) return { provider: configured.provider, configured: true, bucket: configured.bucket, endpoint: configured.endpoint };
 	// Vercel starts only with a bucket or a Blob store, so no bucket means Blob.
 	if (env.MAILFLARE_RUNTIME === "vercel") return { provider: "vercel-blob", configured: true, bucket: null, endpoint: null };
-	return { provider: env.MAILFLARE_RUNTIME === "node" ? "files" : "r2", configured: true, bucket: null, endpoint: null };
+	return { provider: env.MAILFLARE_RUNTIME === "node" ? "files" : "d1", configured: true, bucket: null, endpoint: null };
 }
 
 /** Names the variables that are set without exposing values, so a half-finished setup can be diagnosed. */

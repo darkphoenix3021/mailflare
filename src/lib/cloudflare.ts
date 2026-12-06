@@ -7,7 +7,7 @@ import { withStorage } from "@/lib/storage";
 export function getEnv(): CloudflareEnv {
 	const base = getNodeEnv() ?? (env as CloudflareEnv);
 	const session = getD1Session();
-	return withDatabase(withStorage(session ? withD1Session(base, session) : base));
+	return withStorage(withDatabase(session ? withD1Session(base, session) : base));
 }
 
 export async function getEnvAsync(): Promise<CloudflareEnv> {

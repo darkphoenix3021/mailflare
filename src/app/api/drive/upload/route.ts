@@ -5,6 +5,8 @@ import { newId } from "@/lib/ids";
 import { authorizeDrive } from "@/lib/drive/auth";
 import { getDriveItem, getDriveRole, toDriveItemDtos } from "@/lib/drive/access";
 import { getDriveStorageLimit, getDriveStorageUsed } from "@/lib/drive/storage";
+import { getStorageStatus } from "@/lib/storage/b2-config";
+import { D1_OBJECT_MAX_BYTES } from "@/lib/storage/d1-bucket";
 import { isVercelRuntime } from "@/lib/runtime";
 import { canEditDrive, DRIVE_MAX_FILE_BYTES, DRIVE_MAX_PARTS, DRIVE_PART_BYTES, DRIVE_UPLOAD_RESUME_MS, DRIVE_VERCEL_PART_BYTES, driveObjectKey, normalizeDriveName } from "@/lib/drive/utils";
 
@@ -37,7 +39,8 @@ export async function POST(request: Request) {
 	const name = normalizeDriveName(body.name) ?? "Untitled";
 	if (size === null) return NextResponse.json({ error: "Invalid file size" }, { status: 400 });
 	const newPartBytes = isVercelRuntime(env) ? DRIVE_VERCEL_PART_BYTES : DRIVE_PART_BYTES;
-	if (size > DRIVE_MAX_FILE_BYTES || Math.ceil(size / newPartBytes) > DRIVE_MAX_PARTS) return NextResponse.json({ error: "File is too large" }, { status: 413 });
+	const maxFileBytes = getStorageStatus(env).provider === "d1" ? D1_OBJECT_MAX_BYTES : DRIVE_MAX_FILE_BYTES;
+	if (size > maxFileBytes || Math.ceil(size / newPartBytes) > DRIVE_MAX_PARTS) return NextResponse.json({ error: "File is too large" }, { status: 413 });
 
 	let ownerId = user.id;
 	let parentId: string | null = null;

@@ -60,6 +60,12 @@ const matchesPattern = (name: string, pattern: string) => name.startsWith(patter
  */
 export const INTERNAL_TABLES = [
 	"d1_migrations",
+	// Object payloads live in the configured storage backend, just like R2 objects did before; database backups
+	// intentionally contain app records only and must not duplicate every attachment and Drive file.
+	"mailflare_objects",
+	"mailflare_object_chunks",
+	"mailflare_object_uploads",
+	"mailflare_object_upload_chunks",
 	// An active restore or recovery belongs only to the database being restored.
 	"backup_restore_state",
 	// Saved Resend and SES answers; the next view of the Domains page fetches them again.

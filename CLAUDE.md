@@ -26,7 +26,7 @@ npm run preview                # build and preview the vinext Worker locally
 npm run cf-typegen             # regenerate cloudflare-env.d.ts from wrangler.jsonc
 ```
 
-There is no test script in `package.json`; the checks under `tests/` are `node:test` files run with `node --test tests/*.test.mjs` (pass the glob — on Node 24 a bare `tests/` is read as a module path). They must not need Workers bindings, so anything that reaches D1 or R2 belongs in a script under `scripts/` run against `npm run dev` instead.
+There is no test script in `package.json`; the checks under `tests/` are `node:test` files run with `node --test tests/*.test.mjs` (pass the glob — on Node 24 a bare `tests/` is read as a module path). They must not need Workers bindings, so anything that reaches D1 or object storage belongs in a script under `scripts/` run against `npm run dev` instead.
 
 `next.config.ts` sets `typescript.ignoreBuildErrors: true` and `tsconfig.json` sets `noImplicitAny: false`, so the build will not catch type errors. Run `npx tsc --noEmit` if you want real type checking.
 
@@ -34,21 +34,21 @@ There is no test script in `package.json`; the checks under `tests/` are `node:t
 
 ## Architecture
 
-Next.js App Router APIs running on Cloudflare Workers via vinext. Drizzle ORM over D1 by default (or PostgreSQL, MySQL, libSQL via `DATABASE_URL`), R2 for raw MIME, attachments, and record backups, Queues for async mail processing, a Durable Object for realtime, and a cron trigger for scheduled backups. The same app also runs self-hosted (Node/Docker) and on Vercel.
+Next.js App Router APIs running on Cloudflare Workers via vinext. Drizzle ORM over D1 by default (or PostgreSQL, MySQL, libSQL via `DATABASE_URL`), D1-backed object storage on Cloudflare Free (or Backblaze B2/AWS S3 when configured), Queues for async mail processing, a Durable Object for realtime, and a cron trigger for scheduled backups. The same app also runs self-hosted (Node/Docker) and on Vercel.
 
 ### worker.ts is the entrypoint
 
 `worker.ts` wraps `vinext/server/fetch-handler` and adds handlers Next.js cannot express:
 
 - **`fetch`** — intercepts `/api/realtime` for the WebSocket upgrade (authenticates the session cookie, then routes to `env.REALTIME.getByName(user.id)`), delegating everything else to vinext.
-- **`email`** — the Cloudflare Email Routing handler. Resolves domain routing rules first (`resolveIncomingMail` in `src/lib/email/incoming.ts`) because `message.setReject()` and `message.forward()` only exist here, then applies optional account-level forwarding (loop-guarded by the `MAILFLARE_FORWARDED_HEADER`), writes raw MIME to R2, and enqueues to `INBOUND_QUEUE`. It never parses mail inline.
+- **`email`** — the Cloudflare Email Routing handler. Resolves domain routing rules first (`resolveIncomingMail` in `src/lib/email/incoming.ts`) because `message.setReject()` and `message.forward()` only exist here, then applies optional account-level forwarding (loop-guarded by the `MAILFLARE_FORWARDED_HEADER`), writes raw MIME to `env.BUCKET` (D1-backed by default on Cloudflare Free) and enqueues to `INBOUND_QUEUE`. It never parses mail inline.
 - **`queue`** — a single consumer for all three queues (inbound, outbound, agent); `isInboundQueueMessage` and `isWebhookRetryMessage` in `worker-utils.ts` discriminate inbound mail, webhook retries, and outbound payloads. Failures `retry({ delaySeconds: 10 })` until the queue's `max_retries` (inbound 12; retries are idempotent because inbound skips an already-stored `rawR2Key`); inbound mail that fails on a missing column or table (migration not applied yet) retries every 300 s instead (`settleFailedInboundMessage`, inbound `max_retries` 12, about an hour), see `docs/deployment.md`.
 
 It also re-exports `RealtimeHub`, which must remain exported from the Worker entrypoint.
 
 ### Mail pipeline
 
-Inbound: `email` handler → R2 → queue → `processInboundMessage` (`src/lib/email/inbound.ts`) → `resolveInboundAddress` routing decision (deliver / reject / forward) → `parseRawMime` (postal-mime) → insert message + attachments → upsert contacts → `dispatchWebhooks` → `notifyUsersOfNewMessage` over the Durable Object.
+Inbound: `email` handler → `env.BUCKET` → queue → `processInboundMessage` (`src/lib/email/inbound.ts`) → `resolveInboundAddress` routing decision (deliver / reject / forward) → `parseRawMime` (postal-mime) → insert message + attachments → upsert contacts → `dispatchWebhooks` → `notifyUsersOfNewMessage` over the Durable Object.
 
 Outbound: `src/lib/email/send.ts` / `sender.ts`, composing with mimetext and sending through the `EMAIL` send_email binding, with `outbound_jobs` rows tracking queued sends. `to`, `cc` and `bcc` accept a header string or an array; `toAddr`/`ccAddr`/`bccAddr` on `messages` store the full comma-joined lists (use `splitEmailAddressList` from `src/lib/email/address.ts`, not `getEmailAddress`, when a value may be a list).
 
@@ -118,9 +118,9 @@ Schema lives in one file: `src/db/schema/index.ts` (about 60 tables). Each diale
 
 The setup path only ever initializes an empty database — it refuses to touch one that already has tables.
 
-### Object storage is `env.BUCKET`, from R2, Backblaze B2 or AWS S3
+### Object storage is `env.BUCKET`, from D1, Backblaze B2 or AWS S3
 
-Every blob (raw MIME, attachments, Drive, avatars, branding icon, JMAP uploads, backups) goes through `env.BUCKET` with the R2 API. `withStorage` (`src/lib/storage/index.ts`) swaps `BUCKET` for `B2Bucket` (`b2-bucket.ts`, S3 API signed with the shared SigV4 client; it serves AWS S3 too) when `getObjectStorageConfig` finds all of `B2_*` (Backblaze, wins) or `S3_BUCKET`/`S3_REGION`/credentials (AWS S3, credentials falling back to `AWS_*`); otherwise the R2 binding (or the Node file bucket) is untouched. It is applied in `getEnv()`, at the top of each `worker.ts` handler (which receive the raw env) and in the Node runtime env. `B2Bucket` implements only what the app calls (`get` with range, `head`, `put`, `delete`, `list`, multipart); if new code needs another R2 method, add it there and to `VercelBlobBucket` (Vercel only). Do not read `cloudflare:workers` env directly for storage. `GET/POST /api/v1/storage` and the `manage_storage` MCP tool (admin scope `storage`) report and test it.
+Every blob (raw MIME, attachments, Drive, avatars, branding icon, JMAP uploads, backups) goes through `env.BUCKET` with the R2 API. `withStorage` (`src/lib/storage/index.ts`) swaps `BUCKET` for D1-backed object storage (`d1-bucket.ts`) on Cloudflare when no external object-store credentials are configured; it switches to `B2Bucket` (`b2-bucket.ts`, S3 API signed with the shared SigV4 client; it serves AWS S3 too) when `getObjectStorageConfig` finds all of `B2_*` (Backblaze, wins) or `S3_BUCKET`/`S3_REGION`/credentials (AWS S3, credentials falling back to `AWS_*`). On Cloudflare Free, D1 object values are chunked to stay below D1's 2 MB row limit and are capped at 40 MiB each; storage shares the existing database's 500 MB per-database limit and 5 GB account allowance plus daily row quotas. The Free plan rejects queries at its limits; no paid plan or billing setting is enabled by this code. Node keeps its file bucket and Vercel its Blob/S3/B2 configuration. It is applied in `getEnv()`, at the top of each `worker.ts` handler and in the Node runtime env. `D1ObjectBucket` implements the app's R2 subset (`get` with range, `head`, `put`, `delete`, `list`, multipart); if new code needs another R2 method, add it there and to `B2Bucket`/`VercelBlobBucket` as appropriate. Do not read `cloudflare:workers` env directly for storage. `GET/POST /api/v1/storage` and the `manage_storage` MCP tool (admin scope `storage`) report and test it.
 
 ### Vercel is a third runtime
 

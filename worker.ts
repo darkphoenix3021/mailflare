@@ -45,13 +45,13 @@ export default {
 		// CalDAV/CardDAV use methods Next route handlers cannot express (PROPFIND, REPORT). They skip the D1 read
 		// session on purpose: a client that writes and then asks for changes must read its own writes.
 		if (isDavPath(requestUrl.pathname)) {
-			return (await handleDavRequest(request, withDatabase(withStorage(rawEnv)))) ?? new Response("Not found", { status: 404 });
+			return (await handleDavRequest(request, withStorage(withDatabase(rawEnv)))) ?? new Response("Not found", { status: 404 });
 		}
 		// Reads go through a D1 session anchored at the client's bookmark cookie so D1 can serve
 		// them from read replicas; email/queue/scheduled below keep primary reads on purpose.
 		// The policy answer stays cookie free, so it opens no read session (which would add a bookmark cookie).
 		const d1Session = isMtaStsHost(requestUrl.hostname) ? null : withD1ReadSession(rawEnv, request);
-		const env = withDatabase(withStorage(d1Session?.env ?? rawEnv));
+		const env = withStorage(withDatabase(d1Session?.env ?? rawEnv));
 		const url = requestUrl;
 		if (url.pathname === "/api/realtime") {
 			if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
@@ -79,7 +79,7 @@ export default {
 	},
 
 	async email(message: ForwardableEmailMessage, rawEnv: CloudflareEnv, ctx: ExecutionContext) {
-		const env = withDatabase(withStorage(rawEnv));
+		const env = withStorage(withDatabase(rawEnv));
 		try {
 			if (message.rawSize > 25 * 1024 * 1024) {
 				message.setReject("Message rejected: raw email exceeds the 25 MiB receiving limit. Send a download link instead.");
@@ -137,7 +137,7 @@ export default {
 	},
 
 	async queue(batch: MessageBatch, rawEnv: CloudflareEnv): Promise<void> {
-		const env = withDatabase(withStorage(rawEnv));
+		const env = withStorage(withDatabase(rawEnv));
 		// One budget per batch, so the reverse lookups of every DMARC report in it stay within the invocation's subrequests.
 		const reportBudget = createBatchBudget();
 		for (const msg of batch.messages) {
@@ -170,7 +170,7 @@ export default {
 	},
 
 	async scheduled(controller: ScheduledController, rawEnv: CloudflareEnv, ctx: ExecutionContext) {
-		const env = withDatabase(withStorage(rawEnv));
+		const env = withStorage(withDatabase(rawEnv));
 		const now = new Date(controller.scheduledTime);
 		// Both crons run the frequent jobs; the daily ones belong to 02:00 UTC alone. The lists are shared with
 		// the self-hosted scheduler and the Vercel cron routes (src/lib/scheduled/jobs.ts).
