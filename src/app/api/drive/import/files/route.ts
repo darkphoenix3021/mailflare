@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { authorizeDrive } from "@/lib/drive/auth";
 import { findEditableFolders, planImportFiles } from "@/lib/drive/import-store";
+import { DRIVE_MAX_FILE_BYTES } from "@/lib/drive/utils";
+import { D1_OBJECT_MAX_BYTES } from "@/lib/storage/d1-bucket";
+import { getStorageStatus } from "@/lib/storage/b2-config";
 import type { ImportFileOutcome } from "@/lib/drive/import-store-types";
 import { RequestBodyTooLargeError } from "@/lib/http/errors";
 import { readJsonBody } from "@/lib/http/request";
@@ -30,7 +33,7 @@ const isFileRequest = (value: unknown): value is FileRequest => {
 export async function POST(request: Request) {
 	const auth = await authorizeDrive(request, true);
 	if (auth.error) return auth.error;
-	const { db, user } = auth;
+	const { db, env, user } = auth;
 	let body: { files?: unknown };
 	try {
 		body = await readJsonBody(request, MAX_BODY_BYTES);
@@ -48,7 +51,8 @@ export async function POST(request: Request) {
 	const owners = await findEditableFolders(db, user.id, folderIds);
 	const ownerOf = (folderId: string | null) => (folderId === null ? user.id : owners.get(folderId)?.ownerId);
 	const allowed = files.map((file, index) => ({ file, index })).filter(({ file }) => ownerOf(file.folderId));
-	const planned = await planImportFiles(db, allowed.map(({ file }) => ({ ownerId: ownerOf(file.folderId)!, ...file })));
+	const maxFileBytes = getStorageStatus(env).provider === "d1" ? D1_OBJECT_MAX_BYTES : DRIVE_MAX_FILE_BYTES;
+	const planned = await planImportFiles(db, allowed.map(({ file }) => ({ ownerId: ownerOf(file.folderId)!, ...file })), maxFileBytes);
 	const results: ImportFileOutcome[] = files.map(() => ({ action: "error", error: "Folder not found" }));
 	allowed.forEach(({ index }, position) => { results[index] = planned[position]; });
 	return NextResponse.json({ results });

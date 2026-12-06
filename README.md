@@ -38,14 +38,14 @@ A self-hosted alternative to Google Workspace: **custom domain email**, **calend
 | Admin | Users, API keys, webhooks, audit logs and backups. |
 | Import | Mail from IMAP, Gmail Takeout, `.eml` and `.mbox`. Calendar events, contacts and Drive files from [Google Takeout](docs/import.md). |
 | Databases | Cloudflare D1 (default), PostgreSQL, MySQL, Turso / libSQL or a SQLite file. Set `DATABASE_URL` to switch. Works with Supabase, Neon, PlanetScale, TiDB and more ([databases](docs/databases.md)). |
-| File storage | Cloudflare R2, Backblaze B2 or AWS S3. |
+| File storage | Cloudflare D1 (free plan default), Backblaze B2 or AWS S3. |
 | Hosting | Cloudflare Workers, one Docker container, or Vercel. |
 
 Mailflare supports 34 languages: English, Português (Brasil), Português (Portugal), Español, Français, Deutsch, Italiano, Nederlands, Polski, Українська, Русский, Türkçe, 中文（简体）, 日本語, 한국어, Bahasa Indonesia, Bahasa Melayu, Tiếng Việt, ไทย, हिन्दी, বাংলা, मराठी, తెలుగు, தமிழ், ગુજરાતી, ಕನ್ನಡ, മലയാളം, ਪੰਜਾਬੀ, සිංහල, Kiswahili, Hausa, plus العربية, اردو and فارسی (right-to-left).
 
 ## Cost
 
-You can receive and send mail for free.
+You can receive and send mail for free. On Cloudflare's Free plan, Mailflare stores files in the existing D1 database instead of requiring an R2 subscription. This is limited by D1's 500 MB per-database cap, 5 GB total account storage, daily read/write quotas and a 40 MiB per-file limit. On the Free plan, Cloudflare rejects D1 queries at quota until it resets or space is cleared. This code does not upgrade your plan or enable billing. For larger or higher-volume storage, an external object store can be configured separately; check its pricing first.
 
 | Task | Service | Price |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ Install Mailflare for me from https://github.com/hieunc229/mailflare on my Cloud
    a deploy token (for Wrangler) and a runtime token (the Worker secret CF_TOKEN).
    Never print them, commit them, or pass them as command arguments.
 3. Keep the Worker name exactly "mailflare". Create or reuse the D1 database
-   "mailflare", the R2 bucket "mailflare-raw", and the queues "mailflare-inbound",
+   "mailflare" and the queues "mailflare-inbound",
    "mailflare-outbound" and "mailflare-agent".
 4. Install dependencies, run `npm run deploy`, and set CF_TOKEN as a Worker secret.
    Do not run remote database migrations yourself. The /setup page does that.

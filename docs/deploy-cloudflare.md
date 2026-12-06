@@ -76,7 +76,7 @@ Paste the prompt below into an agent with terminal access. Give it your account 
 
 | Token | Used as | Permissions |
 | --- | --- | --- |
-| Deployment | `CLOUDFLARE_API_TOKEN` (Wrangler) | On the target account: Workers Scripts Edit (or Workers Admin), D1 Edit, Workers R2 Storage Edit, Queues Edit, Account Settings Read. Add Workers Routes Edit on a zone only to attach a custom domain or route. |
+| Deployment | `CLOUDFLARE_API_TOKEN` (Wrangler) | On the target account: Workers Scripts Edit (or Workers Admin), D1 Edit, Queues Edit, Account Settings Read. Add Workers Routes Edit on a zone only to attach a custom domain or route. |
 | Runtime | Worker secret `CF_TOKEN` | The [`CF_TOKEN` permissions](#1-create-cf_token), including Email Sending Edit to send mail, covering your zones |
 
 See Cloudflare's [token permissions](https://developers.cloudflare.com/fundamentals/api/reference/permissions/) and [Workers roles](https://developers.cloudflare.com/workers/authorization/workers/).
@@ -90,7 +90,7 @@ authentication (CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID).
 
 Read README.md, docs/deploy-cloudflare.md, and wrangler.jsonc first. Keep the Worker name
 exactly mailflare. In the selected account, create or reuse the D1 database
-mailflare, R2 bucket mailflare-raw, and Queues mailflare-inbound,
+mailflare and Queues mailflare-inbound,
 mailflare-outbound, and mailflare-agent. Set the D1 database_id in the local
 Wrangler config without committing that account-specific ID. Install dependencies,
 run npm run deploy, and set the runtime CF_TOKEN as a Worker secret. Do not run
@@ -131,7 +131,7 @@ Keep the same keys across deployments, or existing browser subscriptions stop wo
 
 ## Database backups
 
-Mailflare exports database records as JSON into the storage bucket. Choose the schedule under **Admin → Backups**. A cron trigger runs daily at 02:00 UTC. You can also start a backup there by hand.
+Mailflare exports database records as JSON into its configured storage backend. Choose the schedule under **Admin → Backups**. A cron trigger runs daily at 02:00 UTC. You can also start a backup there by hand.
 
 - Redeploy with `npm run deploy` when the cron trigger is added or changed.
 - Upgrading an old installation? After the cron trigger works, you can remove the old Workflow. This deletes its run history, not your backup files or backup list.

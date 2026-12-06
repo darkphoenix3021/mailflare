@@ -568,6 +568,15 @@
       "statements": [
         "CREATE TABLE `backup_restore_state` (\n\t`id` varchar(191) NOT NULL,\n\t`status` varchar(64) NOT NULL,\n\t`safety_backup_key` longtext,\n\tCONSTRAINT `backup_restore_state_id` PRIMARY KEY(`id`)\n);"
       ]
+    },
+    {
+      "name": "0035_d1_object_storage.sql",
+      "statements": [
+        "CREATE TABLE `mailflare_objects` (\n\t`object_key` varchar(512) NOT NULL,\n\t`size` bigint NOT NULL,\n\t`etag` varchar(64) NOT NULL,\n\t`uploaded_at` bigint NOT NULL,\n\t`http_metadata` longtext NOT NULL,\n\t`custom_metadata` longtext NOT NULL,\n\tCONSTRAINT `mailflare_objects_object_key` PRIMARY KEY(`object_key`)\n);",
+        "CREATE TABLE `mailflare_object_chunks` (\n\t`object_key` varchar(512) NOT NULL,\n\t`chunk_index` int NOT NULL,\n\t`data` longblob NOT NULL,\n\tCONSTRAINT `mailflare_object_chunks_object_key_chunk_index` PRIMARY KEY(`object_key`, `chunk_index`)\n);",
+        "CREATE TABLE `mailflare_object_uploads` (\n\t`upload_id` varchar(64) NOT NULL,\n\t`object_key` varchar(512) NOT NULL,\n\t`http_metadata` longtext NOT NULL,\n\t`custom_metadata` longtext NOT NULL,\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `mailflare_object_uploads_upload_id` PRIMARY KEY(`upload_id`)\n);",
+        "CREATE TABLE `mailflare_object_upload_chunks` (\n\t`upload_id` varchar(64) NOT NULL,\n\t`part_number` int NOT NULL,\n\t`chunk_index` int NOT NULL,\n\t`data` longblob NOT NULL,\n\tCONSTRAINT `mailflare_object_upload_chunks_upload_id_part_number_chunk_index` PRIMARY KEY(`upload_id`, `part_number`, `chunk_index`)\n);"
+      ]
     }
   ]
 }

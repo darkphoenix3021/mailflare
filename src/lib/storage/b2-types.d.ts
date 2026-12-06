@@ -10,7 +10,7 @@ export type B2Config = {
 };
 
 export type StorageStatus = {
-	provider: "backblaze" | "s3" | "r2" | "files" | "vercel-blob";
+	provider: "backblaze" | "s3" | "r2" | "d1" | "files" | "vercel-blob";
 	configured: boolean;
 	bucket: string | null;
 	endpoint: string | null;

@@ -101,7 +101,7 @@ export function createNodeRuntime(): NodeRuntime {
 		APNS_PRIVATE_KEY: optional("APNS_PRIVATE_KEY"),
 		APNS_RELAY_URL: optional("APNS_RELAY_URL"),
 	} as unknown as CloudflareEnv;
-	const storageEnv = withDatabase(withStorage(env));
+	const storageEnv = withStorage(withDatabase(env));
 	realtime.bindEnv(storageEnv);
 
 	return {
